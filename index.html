@@ -1,0 +1,206 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ตามรอยพระพุทธรูปวัดใหญ่ พิษณุโลก</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f7fafc; }
+    </style>
+</head>
+<body class="p-4 max-w-md mx-auto">
+
+    <div class="text-right mb-2">
+        <button onclick="toggleTestMode()" class="text-xs bg-gray-200 text-gray-500 px-2 py-1 rounded hover:bg-gray-300">
+            🔧 เปิด/ปิด ปุ่มจำลองสแกน (สำหรับเทสต์)
+        </button>
+    </div>
+
+    <header class="text-center my-6">
+        <img src="https://img.icons8.com/color/96/buddha.png" class="mx-auto mb-2" alt="Buddha Icon">
+        <h1 class="text-2xl font-bold text-amber-700">ตามรอยพระพุทธรูปวัดใหญ่</h1>
+        <p class="text-gray-600 text-sm">เมืองพิษณุโลก สะสมครบรับของรางวัล</p>
+    </header>
+
+    <main id="buddha-list" class="space-y-4">
+        </main>
+
+    <section id="reward-section" class="hidden mt-8 p-5 bg-amber-50 border border-amber-200 rounded-2xl text-center">
+        <h2 class="text-xl font-bold text-amber-800 mb-2">🎉 ยินดีด้วย คุณสะสมครบแล้ว!</h2>
+        <p class="text-sm text-gray-600 mb-4">แสดงหน้าจอนี้ให้เจ้าหน้าที่ที่จุดประชาสัมพันธ์เพื่อรับกำไลข้อมือ</p>
+        <button id="claim-btn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 px-4 rounded-xl shadow transition" onclick="claimReward()">
+            กดแลกรับของรางวัล (สำหรับเจ้าหน้าที่)
+        </button>
+    </section>
+
+    <div class="text-center mt-8 mb-12">
+        <button onclick="resetApp()" class="text-xs text-red-400 hover:underline">🔄 รีเซ็ตข้อมูลทั้งหมดเพื่อเริ่มเล่นใหม่</button>
+    </div>
+
+    <script>
+        // 1. ฐานข้อมูลพระพุทธรูปสำคัญในวัดใหญ่ พิษณุโลก พร้อมพิกัด GPS จริง
+        const buddhaData = {
+            buddha1: { name: "1. หลวงพ่อพระพุทธชินราช", location: "พระวิหารหลวง (ตรงกลางวัด)", lat: 16.8234, lng: 100.2618 },
+            buddha2: { name: "2. พระเหลือ", location: "วิหารพระเหลือ (บริเวณหน้าวัดใกล้ประตูทางเข้า)", lat: 16.8232, lng: 100.2613 },
+            buddha3: { name: "3. พระพุทธชินสีห์ (จำลอง)", location: "พระวิหารทิศเหนือ", lat: 16.8237, lng: 100.2618 },
+            buddha4: { name: "4. พระศรีศาสดา (จำลอง)", location: "พระวิหารทิศใต้", lat: 16.8231, lng: 100.2618 },
+            buddha5: { name: "5. หลวงพ่อดำ (พระพุทธรูปปางมารวิชัย)", location: "วิหารหลวงพ่อดำด้านหลัง", lat: 16.8235, lng: 100.2622 },
+            buddha6: { name: "6. พระอัฏฐารส (พระพุทธรูปยืนองค์ใหญ่)", location: "บริเวณหลังพระวิหารหลวง", lat: 16.8234, lng: 100.2621 }
+        };
+
+        const stampHTML = '<span class="text-emerald-600 font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 flex items-center gap-1 text-sm"><i class="fa-solid fa-circle-check"></i> พบแล้ว</span>';
+        const notFoundHTML = '<span class="text-xs bg-gray-100 text-gray-400 px-3 py-1 rounded-full">ยังไม่พบ</span>';
+
+        // 2. สร้างหน้าตาไอเทมพระพุทธรูปในหน้าจอ
+        function renderBuddhas() {
+            const container = document.getElementById('buddha-list');
+            container.innerHTML = '';
+
+            Object.keys(buddhaData).forEach(id => {
+                const buddha = buddhaData[id];
+                const isFound = localStorage.getItem(id) === 'found';
+
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between gap-3";
+                
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-base text-gray-800">${buddha.name}</h3>
+                            <p class="text-xs text-gray-500"><i class="fa-solid fa-location-dot text-amber-600 mr-1"></i>${buddha.location}</p>
+                        </div>
+                        <div id="status-${id}">
+                            ${isFound ? stampHTML : notFoundHTML}
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="flex-1 text-xs bg-amber-600 text-white py-1.5 px-3 rounded-lg flex items-center justify-center gap-1 font-medium hover:bg-amber-700" onclick="checkGPS('${id}')">
+                            <i class="fa-solid fa-crosshairs"></i> เช็กตำแหน่ง GPS
+                        </button>
+                        <button class="test-btn hidden text-xs bg-gray-500 text-white py-1.5 px-2 rounded-lg hover:bg-gray-600" onclick="simulateScan('${id}')">
+                            จำลองสแกน
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // 3. ฟังก์ชันคำนวณระยะห่างระหว่างจุด 2 จุดด้วยสูตร Haversine (หน่วยเป็นเมตร)
+        function getDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // รัศมีโลกในหน่วยเมตร
+            const phi1 = lat1 * Math.PI/180;
+            const phi2 = lat2 * Math.PI/180;
+            const deltaPhi = (lat2-lat1) * Math.PI/180;
+            const deltaLambda = (lon2-lon1) * Math.PI/180;
+
+            const a = Math.sin(deltaPhi/2) * Math.sin(deltaPhi/2) +
+                      Math.cos(phi1) * Math.cos(phi2) *
+                      Math.sin(deltaLambda/2) * Math.sin(deltaLambda/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+            return R * c; // ระยะห่างหน่วยเมตร
+        }
+
+        // 4. ฟังก์ชันเช็กพิกัด GPS จริงจากมือถือผู้ใช้
+        function checkGPS(id) {
+            const target = buddhaData[id];
+
+            if (!navigator.geolocation) {
+                alert("มือถือของคุณไม่รองรับระบบ GPS กรุณาใช้ระบบสแกน QR Code แทนครับ");
+                return;
+            }
+
+            alert("กำลังคำนวณตำแหน่งพิกัดของคุณกับองค์พระ...”");
+
+            navigator.geolocation.getCurrentPosition((position) => {
+                const userLat = position.coords.latitude;
+                const userLng = position.coords.longitude;
+
+                // คำนวณระยะห่างจากพระพุทธรูปเป้าหมาย
+                const distance = getDistance(userLat, userLng, target.lat, target.lng);
+                
+                // ถ้าระยะห่างน้อยกว่า 35 เมตร ให้ผ่าน
+                if (distance <= 35) {
+                    alert(`✅ ถูกต้อง! คุณอยู่ห่างจาก${target.name} เพียง ${Math.round(distance)} เมตร`);
+                    localStorage.setItem(id, 'found');
+                    updateUI();
+                } else {
+                    alert(`❌ คุณยังอยู่ห่างจากจุดเกินไป (ห่างประมาณ ${Math.round(distance)} เมตร) ลองเดินเข้าไปใกล้ๆ บริเวณวิหารแล้วกดเช็กใหม่อีกครั้งนะครับ`);
+                }
+            }, (error) => {
+                alert("ไม่สามารถเข้าถึง GPS ได้ กรุณาเปิด Location/สิทธิ์การเข้าถึงตำแหน่งในเบราว์เซอร์มือถือด้วยนะครับ");
+            }, { enableHighAccuracy: true });
+        }
+
+        // 5. ระบบสแกนผ่านลิงก์ QR Code ของเดิม (?scan=buddhaX)
+        function checkScanQuery() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const scannedId = urlParams.get('scan');
+
+            if (scannedId && buddhaData[scannedId]) {
+                localStorage.setItem(scannedId, 'found');
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+            updateUI();
+        }
+
+        function simulateScan(id) {
+            localStorage.setItem(id, 'found');
+            updateUI();
+        }
+
+        function toggleTestMode() {
+            const testBtns = document.querySelectorAll('.test-btn');
+            testBtns.forEach(btn => btn.classList.toggle('hidden'));
+        }
+
+        function updateUI() {
+            let totalFound = 0;
+            const totalBuddhas = Object.keys(buddhaData).length;
+
+            Object.keys(buddhaData).forEach(id => {
+                const statusDiv = document.getElementById(`status-${id}`);
+                if (localStorage.getItem(id) === 'found') {
+                    if (statusDiv) statusDiv.innerHTML = stampHTML;
+                    totalFound++;
+                } else {
+                    if (statusDiv) statusDiv.innerHTML = notFoundHTML;
+                }
+            });
+
+            if (totalFound === totalBuddhas && localStorage.getItem('rewardClaimed') !== 'true') {
+                document.getElementById('reward-section').classList.remove('hidden');
+            } else if (localStorage.getItem('rewardClaimed') === 'true') {
+                document.getElementById('reward-section').classList.remove('hidden');
+                document.getElementById('reward-section').innerHTML = '<h2 class="text-xl font-bold text-gray-500">🎁 รับรางวัลกำไลข้อมือเรียบร้อยแล้ว ขอบคุณที่ร่วมสนุกครับ!</h2>';
+            } else {
+                document.getElementById('reward-section').classList.add('hidden');
+            }
+        }
+
+        function claimReward() {
+            if (confirm('ยืนยันการมอบกำไลข้อมือโดยเจ้าหน้าที่?')) {
+                localStorage.setItem('rewardClaimed', 'true');
+                updateUI();
+            }
+        }
+
+        function resetApp() {
+            if (confirm('ต้องการล้างประวัติทั้งหมดเพื่อเริ่มเล่นใหม่ใช่ไหม?')) {
+                localStorage.clear();
+                renderBuddhas();
+                updateUI();
+            }
+        }
+
+        window.onload = () => {
+            renderBuddhas();
+            checkScanQuery();
+        };
+    </script>
+</body>
+</html>
